@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise WebSocket Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+            padding: 20px;
+            min-height: 600px;
+        }
+
+        .sidebar {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .status-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .status-card h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .status-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-label {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .status-value {
+            font-weight: 600;
+            color: #333;
+            word-break: break-all;
+            word-wrap: break-word;
+            max-width: 150px;
+            text-align: right;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-connected {
+            background: #4CAF50;
+            box-shadow: 0 0 10px rgba(76, 175, 80, 0.5);
+        }
+
+        .status-disconnected {
+            background: #f44336;
+            box-shadow: 0 0 10px rgba(244, 67, 54, 0.5);
+        }
+
+        .status-connecting {
+            background: #ff9800;
+            box-shadow: 0 0 10px rgba(255, 152, 0, 0.5);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #da190b;
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .chat-area {
+            display: flex;
+            flex-direction: column;
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .chat-header {
+            background: #f8f9fa;
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .chat-header h2 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .message-input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+
+        .message-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn-send {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-send:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #fafafa;
+            min-height: 400px;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            padding: 12px;
+            border-radius: 10px;
+            max-width: 80%;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.sent {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.received {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .message.system {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+            text-align: center;
+            max-width: 100%;
+            font-size: 0.9em;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.85em;
+            opacity: 0.8;
+        }
+
+        .message-content {
+            word-wrap: break-word;
+        }
+
+        .user-list {
+            margin-top: 15px;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .user-item:hover {
+            background: #e3f2fd;
+        }
+
+        .user-item.selected {
+            background: #667eea;
+            color: white;
+        }
+
+        .user-avatar {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .user-info {
+            flex: 1;
+            word-break: break-all;
+            word-wrap: break-word;
+        }
+
+        .user-name {
+            font-weight: 600;
+            font-size: 0.9em;
+            word-break: break-all;
+            word-wrap: break-word;
+        }
+
+        .user-status {
+            font-size: 0.8em;
+            opacity: 0.7;
+        }
+
+        .private-message-indicator {
+            background: #ff9800;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.75em;
+            margin-left: 5px;
+        }
+
+        .log-area {
+            margin-top: 20px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-left: 3px solid #667eea;
+            padding-left: 10px;
+        }
+
+        .log-entry.error {
+            border-left-color: #f44336;
+            color: #ff6b6b;
+        }
+
+        .log-entry.success {
+            border-left-color: #4CAF50;
+            color: #69f0ae;
+        }
+
+        .log-entry.warning {
+            border-left-color: #ff9800;
+            color: #ffcc80;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .sidebar {
+                order: 2;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Enterprise WebSocket Demo</h1>
+            <p>企业级WebSocket实时通信演示</p>
+        </div>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <div class="status-card">
+                    <h3>📊 连接状态</h3>
+                    <div class="status-item">
+                        <span class="status-label">状态:</span>
+                        <span class="status-value">
+                            <span class="status-indicator status-disconnected" id="statusIndicator"></span>
+                            <span id="connectionStatus">未连接</span>
+                        </span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">客户端ID:</span>
+                        <span class="status-value" id="clientId">-</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">重连次数:</span>
+                        <span class="status-value" id="reconnectCount">0</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">在线用户:</span>
+                        <span class="status-value" id="onlineUsers">0</span>
+                    </div>
+                </div>
+
+                <div class="status-card">
+                    <h3>🎮 控制面板</h3>
+                    <button class="btn btn-primary" id="connectBtn" onclick="connect()">连接服务器</button>
+                    <button class="btn btn-danger" id="disconnectBtn" onclick="disconnect()" disabled>断开连接</button>
+                    <button class="btn btn-primary" onclick="getUsers()">获取用户列表</button>
+                    <button class="btn btn-primary" onclick="ping()">Ping测试</button>
+                </div>
+
+                <div class="status-card">
+                    <h3>👥 在线用户</h3>
+                    <div id="userList" class="user-list">
+                        <p style="color: #999; text-align: center;">暂无在线用户</p>
+                    </div>
+                </div>
+
+                <div class="status-card">
+                    <h3>📝 系统日志</h3>
+                    <div class="log-area" id="logArea">
+                        <div class="log-entry">系统初始化完成</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-area">
+                <div class="chat-header">
+                    <h2>💬 实时聊天</h2>
+                    <div class="message-input-area">
+                        <input type="text" class="message-input" id="messageInput" placeholder="输入消息..." onkeypress="handleKeyPress(event)">
+                        <button class="btn-send" onclick="sendMessage()">发送</button>
+                    </div>
+                    <p style="margin-top: 10px; color: #666; font-size: 0.9em;">
+                        💡 提示: 点击左侧用户可发送私聊消息
+                    </p>
+                </div>
+                <div class="messages" id="messages">
+                    <div class="message system">
+                        欢迎使用企业级WebSocket演示系统！
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="websocket.js"></script>
+    <script>
+        let ws = null;
+        let selectedUser = null;
+
+        function connect() {
+            if (ws) {
+                addLog('WebSocket已存在，请先断开连接', 'warning');
+                return;
+            }
+
+            ws = new EnterpriseWebSocket({
+                url: 'ws://localhost:8000/ws',
+                reconnectInterval: 3000,
+                maxReconnectAttempts: 10,
+                heartbeatInterval: 30000,
+                
+                onOpen: (event) => {
+                    updateConnectionStatus('connected');
+                    addLog('WebSocket连接成功', 'success');
+                    document.getElementById('clientId').textContent = ws.getClientId();
+                },
+                
+                onMessage: (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleServerMessage(data);
+                    } catch (e) {
+                        console.error('解析消息失败:', e);
+                    }
+                },
+                
+                onClose: (event) => {
+                    updateConnectionStatus('disconnected');
+                    addLog(`WebSocket连接关闭: ${event.reason}`, 'warning');
+                },
+                
+                onError: (error) => {
+                    addLog('WebSocket错误: ' + error, 'error');
+                },
+                
+                onReconnect: (attempt) => {
+                    updateConnectionStatus('connecting');
+                    addLog(`正在尝试重新连接 (${attempt}/${ws.maxReconnectAttempts})`, 'warning');
+                    document.getElementById('reconnectCount').textContent = attempt;
+                }
+            });
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close();
+                ws = null;
+                updateConnectionStatus('disconnected');
+                addLog('手动断开连接', 'warning');
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+            
+            if (!content) {
+                addLog('消息内容不能为空', 'warning');
+                return;
+            }
+
+            if (!ws || !ws.isConnected()) {
+                addLog('未连接到服务器', 'error');
+                return;
+            }
+
+            if (selectedUser) {
+                ws.sendPrivateMessage(selectedUser, content);
+                addMessage(content, 'sent', true);
+                addLog(`发送私聊消息给 ${selectedUser}`, 'success');
+            } else {
+                ws.sendChatMessage(content);
+                addMessage(content, 'sent', false);
+                addLog('发送群聊消息', 'success');
+            }
+
+            input.value = '';
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function handleServerMessage(data) {
+            switch (data.type) {
+                case 'connection':
+                    addMessage(data.message, 'system');
+                    break;
+                    
+                case 'chat':
+                    addMessage(`${data.sender}: ${data.content}`, 'received', false);
+                    break;
+                    
+                case 'private_message':
+                    addMessage(`[私聊] ${data.sender}: ${data.content}`, 'received', true);
+                    break;
+                    
+                case 'chat_sent':
+                    addLog('消息发送成功', 'success');
+                    break;
+                    
+                case 'message_sent':
+                    addLog(`私聊消息发送给 ${data.target}`, 'success');
+                    break;
+                    
+                case 'user_list':
+                    updateUserList(data.users);
+                    document.getElementById('onlineUsers').textContent = data.users.length;
+                    break;
+                    
+                case 'user_left':
+                    addMessage(`用户 ${data.client_id} 离开了`, 'system');
+                    addLog(`用户 ${data.client_id} 离开`, 'warning');
+                    break;
+                    
+                case 'server_time':
+                    addLog(`服务器时间: ${data.time}, 在线用户: ${data.active_users}`, 'success');
+                    document.getElementById('onlineUsers').textContent = data.active_users;
+                    break;
+                    
+                case 'error':
+                    addMessage(`错误: ${data.message}`, 'system');
+                    addLog(`服务器错误: ${data.message}`, 'error');
+                    break;
+                    
+                case 'pong':
+                    addLog('收到Pong响应', 'success');
+                    break;
+
+                case 'heartbeat_ack':
+                    addLog('收到heartbeat_ack响应', 'success');
+                    break;
+                    
+                default:
+                    addLog(`未知消息类型: ${data.type}`, 'warning');
+            }
+        }
+
+        function addMessage(content, type, isPrivate = false) {
+            const messagesDiv = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            
+            let displayContent = content;
+            if (isPrivate && type !== 'system') {
+                displayContent = '🔒 ' + content;
+            }
+            
+            messageDiv.innerHTML = `
+                <div class="message-header">
+                    <span>${new Date().toLocaleTimeString()}</span>
+                    ${isPrivate ? '<span class="private-message-indicator">私聊</span>' : ''}
+                </div>
+                <div class="message-content">${displayContent}</div>
+            `;
+            
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function updateUserList(users) {
+            const userListDiv = document.getElementById('userList');
+            
+            if (users.length === 0) {
+                userListDiv.innerHTML = '<p style="color: #999; text-align: center;">暂无在线用户</p>';
+                return;
+            }
+
+            userListDiv.innerHTML = users.map(user => `
+                <div class="user-item ${selectedUser === user.client_id ? 'selected' : ''}" 
+                     onclick="selectUser('${user.client_id}')">
+                    <div class="user-avatar">${user.client_id.charAt(0).toUpperCase()}</div>
+                    <div class="user-info">
+                        <div class="user-name">${user.client_id}</div>
+                        <div class="user-status">连接时间: ${new Date(user.connected_at).toLocaleTimeString()}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function selectUser(clientId) {
+            if (selectedUser === clientId) {
+                selectedUser = null;
+                addLog('取消私聊选择', 'warning');
+            } else {
+                selectedUser = clientId;
+                addLog(`选择私聊对象: ${clientId}`, 'success');
+            }
+            // ai写的，实际直接更新dom即可，感觉没必要发个请求浪费资源
+            getUsers();
+        }
+
+        function getUsers() {
+            if (ws && ws.isConnected()) {
+                ws.getUsers();
+                addLog('请求用户列表', 'success');
+            } else {
+                addLog('未连接到服务器', 'error');
+            }
+        }
+
+        function ping() {
+            if (ws && ws.isConnected()) {
+                ws.ping();
+                addLog('发送Ping请求', 'success');
+            } else {
+                addLog('未连接到服务器', 'error');
+            }
+        }
+
+        function updateConnectionStatus(status) {
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('connectionStatus');
+            const connectBtn = document.getElementById('connectBtn');
+            const disconnectBtn = document.getElementById('disconnectBtn');
+
+            indicator.className = 'status-indicator';
+            
+            switch (status) {
+                case 'connected':
+                    indicator.classList.add('status-connected');
+                    statusText.textContent = '已连接';
+                    connectBtn.disabled = true;
+                    disconnectBtn.disabled = false;
+                    break;
+                case 'disconnected':
+                    indicator.classList.add('status-disconnected');
+                    statusText.textContent = '未连接';
+                    connectBtn.disabled = false;
+                    disconnectBtn.disabled = true;
+                    break;
+                case 'connecting':
+                    indicator.classList.add('status-connecting');
+                    statusText.textContent = '连接中...';
+                    connectBtn.disabled = true;
+                    disconnectBtn.disabled = false;
+                    break;
+            }
+        }
+
+        function addLog(message, type = 'info') {
+            const logArea = document.getElementById('logArea');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logArea.appendChild(logEntry);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        window.onload = function() {
+            addLog('页面加载完成，请点击"连接服务器"按钮开始', 'info');
+        };
+
+        window.onbeforeunload = function() {
+            if (ws) {
+                ws.close();
+            }
+        };
+    </script>
+</body>
+</html>
